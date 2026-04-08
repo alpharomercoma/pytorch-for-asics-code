@@ -1,0 +1,12 @@
+huggingface_hub[cli]
+python-dotenv
+pyyaml
+torch
+transformers
+datasets
+peft
+trl
+accelerate
+safetensors
+sentencepiece
+tensorboard

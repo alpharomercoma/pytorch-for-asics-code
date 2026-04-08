@@ -1,0 +1,78 @@
+# =============================================================================
+# ResNet-50 ImageNet-1K Training Configuration -- TPU v6e-8 (Trillium)
+# =============================================================================
+#
+# This config documents the training setup for comparing TPU v6e-8 against
+# H100 SXM GPU on the standard ResNet-50 / ImageNet-1K benchmark.
+#
+# Hardware target: TPU v6e-8
+#   - 8 Trillium chips, 32 GB HBM3 each (256 GB total)
+#   - 918 BF16 TFLOPS per chip (7,344 total)
+#   - 1,638 GB/s HBM bandwidth per chip
+#   - 800 GB/s ICI interconnect per chip (bidirectional)
+#   - Host: 180 vCPUs (AMD EPYC 9B14), 1.4 TB RAM
+#
+# Comparison baseline: H100 SXM
+#   - 1 GPU, 80 GB HBM3, 989 BF16 TFLOPS
+#   - Expected: ~4,000 img/s, 90 epochs in ~3-4h
+#
+# Storage constraint: 80 GB disk (spot instance)
+#   - Training data: streamed from HuggingFace (no local copy)
+#   - Validation data: cached locally (~6.7 GB)
+#   - Checkpoints: uploaded to Kaggle, old ones cleaned
+# =============================================================================
+
+model:
+  name: resnet50
+  num_classes: 1000
+  params: 25557032  # ~25.6M
+  implementation: pure_pytorch  # no torchvision (ABI incompatible)
+
+dataset:
+  name: imagenet-1k
+  source: ILSVRC/imagenet-1k  # HuggingFace dataset ID
+  train_samples: 1281167
+  val_samples: 50000
+  num_classes: 1000
+  loading: streaming  # HF datasets streaming mode
+  shuffle_buffer: 10000
+  augmentation:
+    train: RandomResizedCrop(224) + RandomHorizontalFlip + Normalize
+    val: Resize(256) + CenterCrop(224) + Normalize
+
+training:
+  epochs: 90
+  batch_size_per_chip: 128
+  effective_batch_size: 1024  # 128 * 8 chips
+  optimizer: SGD
+  base_lr: 0.1  # scaled by world_size -> 0.8 effective
+  momentum: 0.9
+  weight_decay: 0.0001
+  label_smoothing: 0.1
+  warmup_epochs: 5
+  lr_schedule: warmup_linear + cosine_annealing
+
+precision:
+  mode: bf16_autocast  # torch.autocast('xla', dtype=torch.bfloat16)
+  grad_scaler: false  # not needed for BF16 (same exponent range as FP32)
+
+tpu_optimizations:
+  execution_mode: lazy_tensor  # NOT torch.compile (breaks XLA graph)
+  data_loader: MpDeviceLoader  # async host->TPU prefetch
+  parallelism: data_parallel  # torch_xla.launch(), 8 replicas
+  compilation_cache: XLA_PERSISTENT_CACHE_PATH  # saves 10+ min on restart
+  batch_norm: standard  # SyncBatchNorm not needed (XLA handles it)
+
+checkpointing:
+  save_interval: 5  # epochs
+  kaggle_upload: true
+  kaggle_dataset: resnet50-tpu-v6e-ckpts
+  xla_cache_upload: true
+  cleanup_old_checkpoints: true
+
+data_loading:
+  num_workers: 8
+  pin_memory: false  # CUDA concept, not applicable to TPU
+  drop_last: true  # avoid dynamic shapes -> recompilation
+  prefetch_factor: 4
+  persistent_workers: true

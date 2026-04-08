@@ -1,0 +1,42 @@
+# Virtual environments
+.venv/
+.venv311/
+
+# Model weights (large files, re-download with download_models.py)
+models/
+
+# Datasets (large files, re-download with download_datasets.py)
+datasets/
+
+# Training output (large files)
+output/
+output_pytorch/
+output_xla/
+output_neuronx/
+
+# Vision training data (CIFAR-100, auto-downloaded)
+**/data/cifar-100-python/
+**/data/cifar-100-python.tar.gz
+
+# ImageNet dataset (large, downloaded separately to /workspace)
+**/imagenet/
+
+# TensorBoard logs
+**/runs/
+
+# Environment secrets
+.env
+
+# Cached data
+*.pkl
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# OS
+.DS_Store
+
+*.csv
+*.json
