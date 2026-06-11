@@ -1,6 +1,6 @@
 huggingface_hub[cli]
 python-dotenv
-torch==2.9.0
+torch==2.12.0
 torch_xla==2.9.0
 transformers
 datasets
